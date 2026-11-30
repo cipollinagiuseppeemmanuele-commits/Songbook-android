@@ -1,0 +1,50 @@
+name: Build Songbook APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Extract Songbook project ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          unzip "$ZIP" -d extracted
+          PROJECT=$(find extracted -name package.json -printf '%h\n' | head -n 1)
+          echo "PROJECT=$PROJECT" >> $GITHUB_ENV
+
+      - name: Install dependencies
+        run: cd "$PROJECT" && npm install
+
+      - name: Add Android
+        run: cd "$PROJECT" && npx cap add android
+
+      - name: Sync Android
+        run: cd "$PROJECT" && npx cap sync android
+
+      - name: Build APK
+        run: cd "$PROJECT/android" && ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Songbook-APK
+          path: extracted/**/android/app/build/outputs/apk/debug/app-debug.apk
